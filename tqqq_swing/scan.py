@@ -39,6 +39,8 @@ def main():
                        help="Path to config file")
     parser.add_argument("--no-veto", action="store_true",
                        help="Disable news veto for testing")
+    parser.add_argument("--force", action="store_true",
+                       help="Force run even if market is closed (for manual testing)")
 
     args = parser.parse_args()
 
@@ -75,24 +77,19 @@ def main():
     # Initialize alerts
     alert_manager = AlertManager(config)
 
-    # Check if we should run now
+    # Check if we should run now (unless --force flag is used)
+    if not args.force and not should_run_now():
+        logger.info("Market is currently closed - skipping scan (use --force to override)")
+        return
+
+    # Check if today is a holiday (unless --force flag is used)
+    if not args.force and is_tsx_holiday(datetime.now()):
+        logger.info("Today is a TSX holiday - skipping scan (use --force to override)")
+        return
+
+    # Log if running outside market hours
     if not should_run_now():
-        logger.info("Market is currently closed - skipping scan")
-
-        if not args.dry_run and alert_manager.telegram_enabled:
-            # Send "market closed" alert only once per day
-            last_alert = state.get_last_alert_time("SYSTEM")
-            now = datetime.now()
-            if last_alert is None or is_new_day(last_alert, now):
-                alert_manager.send_warning("Market closed - no scans until next trading day")
-                state.set_last_alert_time("SYSTEM", now.isoformat())
-
-        return
-
-    # Check if today is a holiday
-    if is_tsx_holiday(datetime.now()):
-        logger.info("Today is a TSX holiday - skipping scan")
-        return
+        logger.info("⚠️ Running scan OUTSIDE market hours (--force flag used)")
 
     # Get all tickers to analyze
     tickers_to_analyze = [args.ticker] if args.ticker else watchlist.tickers

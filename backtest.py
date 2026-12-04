@@ -104,13 +104,14 @@ class Backtester:
         # Calculate performance metrics
         metrics = self._calculate_metrics(trades, ticker_data, ticker)
 
-        # Store results
+        # Store results INCLUDING price_data for chart generation
         result = {
             'ticker': ticker,
             'underlying': underlying,
             'period': f"{start_date} to {end_date}",
             'trades': trades,
-            'metrics': metrics
+            'metrics': metrics,
+            'price_data': ticker_data  # ADD THIS
         }
 
         self.results[ticker] = result
@@ -513,10 +514,18 @@ class Backtester:
                                output_path: Path, timestamp: str):
         """Generate charts for a single ticker."""
         try:
+            # Get the price data for this ticker from the backtest
+            ticker_data = result.get('price_data', pd.DataFrame())
+            trades = result.get('trades', [])
+
+            if len(trades) == 0 or ticker_data.empty:
+                logger.warning(f"No trades or price data for {ticker}, skipping charts")
+                return
+
             # Equity curve
             equity_curve = self._calculate_equity_curve(
-                result.get('trades', []),
-                pd.DataFrame(),  # We'll need to pass actual price data here
+                trades,
+                ticker_data,
                 self.config.capital
             )
 
