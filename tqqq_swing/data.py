@@ -36,8 +36,8 @@ class DataFetcher:
             DataFrame with OHLCV data, or None if fetch fails
         """
         try:
-            # Try to load from cache first
-            cache_file = self.cache_dir / f"{ticker}_daily.parquet"
+            # Try to load from cache first (using CSV for compatibility)
+            cache_file = self.cache_dir / f"{ticker}_daily.csv"
             cached_data = self._load_cache(cache_file)
 
             if cached_data is not None and len(cached_data) > 0:
@@ -61,7 +61,7 @@ class DataFetcher:
             # Clean up column names (yfinance returns capitalized names)
             data.columns = [col.lower() for col in data.columns]
 
-            # Save to cache
+            # Save to cache (CSV format for better compatibility)
             self._save_cache(cache_file, data)
 
             return data
@@ -163,7 +163,7 @@ class DataFetcher:
             return None
 
         try:
-            return pd.read_parquet(cache_file)
+            return pd.read_csv(cache_file, index_col=0, parse_dates=True)
         except Exception as e:
             logger.warning(f"Error loading cache {cache_file}: {e}")
             return None
@@ -171,7 +171,7 @@ class DataFetcher:
     def _save_cache(self, cache_file: Path, data: pd.DataFrame):
         """Save data to cache file."""
         try:
-            data.to_parquet(cache_file)
+            data.to_csv(cache_file)
         except Exception as e:
             logger.warning(f"Error saving cache {cache_file}: {e}")
 
@@ -184,7 +184,7 @@ class DataFetcher:
         """
         cutoff = datetime.now() - timedelta(days=max_age_days)
 
-        for cache_file in self.cache_dir.glob("*.parquet"):
+        for cache_file in self.cache_dir.glob("*.csv"):
             try:
                 file_time = datetime.fromtimestamp(cache_file.stat().st_mtime)
                 if file_time < cutoff:

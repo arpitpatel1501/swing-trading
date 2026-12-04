@@ -264,6 +264,13 @@ class MLModel:
             features = self.build_features(underlying_data, vix_data)
             target = self.create_target(underlying_data, self.config.ml_training_horizon_days)
 
+            # Align features and target (both have NaN rows removed but need same indices)
+            common_idx = features.index.intersection(target.index)
+            features = features.loc[common_idx].sort_index()
+            target = target.loc[common_idx].sort_index()
+
+            logger.info(f"Aligned features and target: {len(features)} samples")
+
             # Train with walk-forward validation
             logger.info("Training with walk-forward validation...")
             results = self.train_walk_forward(
@@ -291,6 +298,7 @@ class MLModel:
                 X_train = features
                 y_train = target
 
+            logger.info(f"Training final model on {len(X_train)} samples")
             self.model.fit(X_train, y_train)
 
             # Save model and metadata
@@ -383,15 +391,20 @@ class MLModel:
 
         try:
             # Ensure we have the same features as training
-            expected_features = set(self.metadata.get('features_used', []))
-            available_features = set(features.columns)
-
-            if not expected_features.issubset(available_features):
-                logger.warning(f"Missing features: {expected_features - available_features}")
+            expected_features = self.metadata.get('features_used', [])
+            if not expected_features:
+                logger.error("No feature metadata found")
                 return None
 
-            # Select and order features
-            X = features[list(expected_features)]
+            available_features = set(features.columns)
+            expected_features_set = set(expected_features)
+
+            if not expected_features_set.issubset(available_features):
+                logger.warning(f"Missing features: {expected_features_set - available_features}")
+                return None
+
+            # Select and order features EXACTLY as they were during training
+            X = features[expected_features]
 
             # Predict
             proba = self.model.predict_proba(X)[0, 1]

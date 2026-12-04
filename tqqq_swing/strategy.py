@@ -115,7 +115,9 @@ class TradingStrategy:
             reasons = []
             if not is_pullback:
                 reasons.append('Not in pullback')
-            if ml_probability is None or ml_probability < self.config.ml_probability_threshold:
+            if ml_probability is None:
+                reasons.append('ML confidence unavailable')
+            elif ml_probability < self.config.ml_probability_threshold:
                 reasons.append(f'ML confidence {ml_probability:.2f} < {self.config.ml_probability_threshold}')
             if news_veto.get('veto', False):
                 reasons.append('News veto active')
