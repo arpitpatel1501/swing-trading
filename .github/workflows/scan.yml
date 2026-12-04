@@ -33,7 +33,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          persist-credentials: false  # We'll commit separately
+          persist-credentials: true  # Keep credentials for git push
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -44,7 +44,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -e .  # Install package in editable mode
 
       - name: Run market scan
         id: scan
@@ -52,21 +52,21 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python -m tqqq_swing.scan
-          # Output state change status
-          if [ -f "state/state.json" ]; then
+
+          # Check if state changed
+          if git diff --quiet state/state.json; then
+            echo "state_changed=false" >> $GITHUB_OUTPUT
+          else
             echo "state_changed=true" >> $GITHUB_OUTPUT
           fi
 
       - name: Commit state changes
         if: steps.scan.outputs.state_changed == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "swing-trading-bot"
           git config user.email "swing-trading@example.com"
-          git add state/state.json
+          git add state/state.json state/signal_log.csv
           git commit -m "🤖 Update state [skip ci]"
           git push
