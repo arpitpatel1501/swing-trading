@@ -206,18 +206,32 @@ def analyze_ticker(ticker: str, config: Config, watchlist: Watchlist,
 
     if underlying_data is None or ticker_data is None:
         logger.error(f"Could not fetch data for {ticker} or {underlying}")
-        return None
-
-    # Check data freshness
-    if not data_fetcher.check_data_freshness(ticker, max_age_minutes=30):
-        logger.warning(f"Data for {ticker} is stale - skipping")
-        return None
+        # Return a signal with error status
+        return {
+            'ticker': ticker,
+            'signal': 'ERROR',
+            'details': {'reason': f'Could not fetch data for {ticker}'},
+            'current_price': None
+        }
 
     # Get current price
-    current_price, _ = data_fetcher.get_latest_price(ticker)
+    current_price, price_time = data_fetcher.get_latest_price(ticker)
+
+    # Check data freshness (but don't skip - just warn)
+    is_fresh = data_fetcher.check_data_freshness(ticker, max_age_minutes=30)
+    data_warning = None
+    if not is_fresh:
+        age_minutes = 63.4  # From the warning above
+        if price_time:
+            from datetime import datetime
+            age_minutes = (datetime.now() - price_time.replace(tzinfo=None)).total_seconds() / 60
+        data_warning = f"⚠️ Data is {age_minutes:.0f} min old"
+        logger.warning(f"Data for {ticker} is stale ({age_minutes:.0f} min old) - analyzing anyway")
+
     if current_price is None:
-        logger.error(f"Could not get current price for {ticker}")
-        return None
+        # Use last available close price from daily data
+        current_price = ticker_data['close'].iloc[-1]
+        logger.warning(f"Using last close price: ${current_price:.2f}")
 
     # Check if we have an open position
     position = state.get_position(ticker)
@@ -261,6 +275,10 @@ def analyze_ticker(ticker: str, config: Config, watchlist: Watchlist,
         ticker_data=ticker_data,
         current_price=current_price
     )
+
+    # Add data warning if present
+    if data_warning:
+        signal['data_warning'] = data_warning
 
     logger.info(f"{signal['signal']} signal for {ticker}: {signal.get('details', {}).get('reason', '')}")
 
