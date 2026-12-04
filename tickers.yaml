@@ -1,0 +1,6 @@
+# Ticker mappings: for leveraged ETFs, map to their underlying index
+# for trend/indicator analysis. Format: TICKER: UNDERLYING
+# If a ticker is not listed here, it uses its own data for everything.
+
+TQQQ.TO: QQQ  # BetaPro 3x Nasdaq-100 Daily Leveraged Bull -> Nasdaq-100 ETF
+# When QQQ data is unavailable, fallback to ^NDX (Nasdaq-100 Index)

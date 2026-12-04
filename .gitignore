@@ -1,0 +1,66 @@
+# .gitignore for swing-trading project
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data and state (DO NOT IGNORE state.json - it's committed by bot)
+state/cache/
+*.parquet
+
+# Backtest reports (generated)
+backtest_reports/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets (never commit these)
+.env
+credentials.json
+*.key
+*.pem
+.claude/settings.local.json
+
+# Large files
+*.pkl.bz2
+*.h5
+*.hdf5

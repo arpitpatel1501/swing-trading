@@ -1,0 +1,72 @@
+---
+name: Scan - Market Analysis & Alerts
+
+# Main trading strategy scanner
+# Runs every 30 minutes during TSX market hours (9:30 AM - 4:00 PM ET)
+# Cron runs in UTC:
+#   - EST (Nov-Mar): 14:00-21:00 UTC (9:30 AM - 4:00 PM ET)
+#   - EDT (Mar-Nov): 13:00-20:00 UTC (9:30 AM - 4:00 PM ET)
+# GitHub cron has 5-15 minute delays; the scanner also checks market hours
+
+on:
+  schedule:
+    # Every 30 minutes Mon-Fri, during TSX hours for both DST regimes
+    # Winter (EST): 9:30 AM = 14:30 UTC, 4:00 PM = 21:00 UTC
+    # Summer (EDT): 9:30 AM = 13:30 UTC, 4:00 PM = 20:00 UTC
+    # Combined: 13:00-21:00 UTC covers both (with 1 hour buffer on each side)
+    - cron: '0,30 13-21 * * 1-5'  # Mon-Fri, every 30 min from 13:00-21:00 UTC
+  workflow_dispatch:  # Manual trigger for testing
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}  # Prevent overlapping runs
+  cancel-in-progress: true
+
+permissions:
+  contents: write  # Required to commit state changes
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10  # Must complete within 10 minutes
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false  # We'll commit separately
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'  # Cache pip dependencies
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run market scan
+        id: scan
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m tqqq_swing.scan
+          # Output state change status
+          if [ -f "state/state.json" ]; then
+            echo "state_changed=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit state changes
+        if: steps.scan.outputs.state_changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "swing-trading-bot"
+          git config user.email "swing-trading@example.com"
+          git add state/state.json
+          git commit -m "🤖 Update state [skip ci]"
+          git push

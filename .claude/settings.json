@@ -1,0 +1,7 @@
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://localhost:20128/v1",
+    "ANTHROPIC_MODEL": "omni-arpit",
+    "ANTHROPIC_API_KEY": "sk-fd9ef6fe0fe1a81f-ff34eb-57370cfd"
+  }
+}

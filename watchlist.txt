@@ -1,0 +1,3 @@
+# Watchlist - one ticker per line
+# Lines starting with # are ignored
+TQQQ.TO
