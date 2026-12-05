@@ -9,6 +9,17 @@ from pathlib import Path
 from datetime import datetime
 import json
 
+# Load environment variables from .env FIRST (before any imports)
+env_file = Path(__file__).parent.parent / '.env'
+if env_file.exists():
+    with open(env_file, 'r') as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith('#') and '=' in line:
+                key, value = line.split('=', 1)
+                if value:  # Only set if not empty
+                    os.environ[key] = value
+
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -65,7 +76,13 @@ def main():
     # Initialize news service (optional)
     news_service = None
     if not args.no_veto:
-        news_service = NewsService(config)
+        gemini_api_key = os.environ.get('GEMINI_API_KEY')
+        if gemini_api_key:
+            news_service = NewsService(config, api_key=gemini_api_key)
+            logger.info("News veto enabled with Gemini API")
+        else:
+            logger.warning("GEMINI_API_KEY not set - news veto will use VADER fallback")
+            news_service = NewsService(config)
 
     # Initialize strategy
     strategy = TradingStrategy(config, ml_model, news_service)

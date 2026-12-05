@@ -84,28 +84,21 @@ class VADERSentiment:
 class NewsService:
     """Fetch and analyze news for sentiment-based veto."""
 
-    def __init__(self, config):
-        """
-        Initialize news service.
-
-        Args:
-            config: Configuration object
-        """
-        self.config = config
-        self.vader = VADERSentiment()
-        self.gemini_api_key = None
-
     def __init__(self, config, api_key: Optional[str] = None):
         """
         Initialize news service.
 
         Args:
             config: Configuration object
-            api_key: Optional Gemini API key
+            api_key: Gemini API key (REQUIRED for news veto to work)
         """
         self.config = config
         self.vader = VADERSentiment()
         self.gemini_api_key = api_key
+
+        # Gemini API is REQUIRED for news veto
+        if not self.gemini_api_key:
+            logger.warning("GEMINI_API_KEY not set - news veto will be disabled")
 
     def get_sentiment(self) -> Dict[str, Any]:
         """
@@ -113,14 +106,24 @@ class NewsService:
 
         Returns:
             Dictionary with risk level, confidence, and reason
-        """
-        # Try Gemini first if API key available
-        if self.gemini_api_key:
-            gemini_result = self._analyze_with_gemini()
-            if gemini_result:
-                return gemini_result
 
-        # Fall back to VADER keyword analysis
+        Note: Requires GEMINI_API_KEY to be set. Without it, returns neutral.
+        """
+        # Check if Gemini API key is available
+        if not self.gemini_api_key:
+            return {
+                'risk': 'neutral',
+                'confidence': 0.0,
+                'reason': 'GEMINI_API_KEY not configured'
+            }
+
+        # Try Gemini analysis
+        gemini_result = self._analyze_with_gemini()
+        if gemini_result:
+            return gemini_result
+
+        # Fallback to VADER keyword analysis
+        logger.warning("Gemini analysis failed, falling back to VADER")
         return self._analyze_with_vader()
 
     def _get_news_headlines(self, hours_back: int = 24) -> List[str]:
@@ -280,12 +283,17 @@ Headlines:
 """
 
         try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key={self.gemini_api_key}"
+            # Use Gemini API - v1beta for free tier access
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={self.gemini_api_key}"
 
             payload = {
                 "contents": [{
                     "parts": [{"text": prompt}]
-                }]
+                }],
+                "generationConfig": {
+                    "temperature": 0.1,
+                    "maxOutputTokens": 256
+                }
             }
 
             response = requests.post(url, json=payload, timeout=30)

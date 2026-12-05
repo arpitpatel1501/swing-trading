@@ -44,7 +44,8 @@ class DataFetcher:
                 # Check if cache is recent enough (within last day)
                 last_date = cached_data.index[-1]
                 if isinstance(last_date, pd.Timestamp):
-                    days_old = (pd.Timestamp.now() - last_date).days
+                    now = pd.Timestamp.now(tz=last_date.tz) if last_date.tzinfo is not None else pd.Timestamp.now()
+                    days_old = (now - last_date).days
                     if days_old < 2:  # Cache is fresh
                         logger.debug(f"Using cached data for {ticker}")
                         return cached_data
@@ -146,7 +147,8 @@ class DataFetcher:
         if price is None or timestamp is None:
             return False
 
-        age_minutes = (datetime.now() - timestamp.replace(tzinfo=None)).total_seconds() / 60
+        # Fix timezone issue: use timestamp's timezone info for comparison
+        age_minutes = (datetime.now(timestamp.tzinfo) - timestamp).total_seconds() / 60
 
         if age_minutes > max_age_minutes:
             logger.warning(
@@ -163,7 +165,12 @@ class DataFetcher:
             return None
 
         try:
-            return pd.read_csv(cache_file, index_col=0, parse_dates=True)
+            df = pd.read_csv(cache_file, index_col=0)
+            # Handle timezone-aware datetime index
+            df.index = pd.to_datetime(df.index, utc=True)
+            # Lowercase all column names for consistency with yfinance output
+            df.columns = [col.lower() for col in df.columns]
+            return df
         except Exception as e:
             logger.warning(f"Error loading cache {cache_file}: {e}")
             return None

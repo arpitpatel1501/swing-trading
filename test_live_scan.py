@@ -6,10 +6,10 @@ import sys
 from pathlib import Path
 
 # Add project root to path
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Set environment variables from .env file
-env_file = Path(__file__).parent / '.env'
+# Load environment variables from .env file BEFORE importing anything
+env_file = Path(__file__).parent.parent / '.env'
 if env_file.exists():
     with open(env_file, 'r') as f:
         for line in f:
@@ -18,6 +18,9 @@ if env_file.exists():
                 key, value = line.split('=', 1)
                 if value:  # Only set if not empty
                     os.environ[key] = value
+
+# Now add to path and import
+sys.path.insert(0, str(Path(__file__).parent.parent / 'tqqq_swing'))
 
 from tqqq_swing.scan import main
 
