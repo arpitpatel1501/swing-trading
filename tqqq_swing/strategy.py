@@ -102,8 +102,8 @@ class TradingStrategy:
             signal['signal'] = 'BUY'
             signal['confidence'] = ml_probability
 
-            # Calculate position details
-            position = self._calculate_position(ticker, current_price)
+            # Calculate position details with dynamic sizing
+            position = self._calculate_position(ticker, current_price, ml_probability)
             signal['position'] = position
 
             if position['shares'] == 0:
@@ -144,6 +144,11 @@ class TradingStrategy:
         entry_price = position['entry_price']
         entry_date = position['entry_date']
         shares = position['shares']
+        max_price_seen = position.get('max_price_seen', current_price)
+
+        # Update max price seen for trailing stop
+        max_price_seen = max(max_price_seen, current_price)
+        position['max_price_seen'] = max_price_seen
 
         exit_decision = {
             'should_exit': False,
@@ -167,14 +172,25 @@ class TradingStrategy:
             exit_decision['details']['exit_type'] = 'TAKE_PROFIT'
             return exit_decision
 
-        # Exit Condition 2: Stop-loss
-        if pnl_pct <= -self.config.stop_pct:
+        # Exit Condition 2: Trailing Stop-loss
+        trailing_stop_pct = self.config.get('trailing_stop_pct', self.config.stop_pct)
+        stop_price = max_price_seen * (1 - trailing_stop_pct / 100)
+
+        if current_price <= stop_price:
             exit_decision['should_exit'] = True
-            exit_decision['reason'] = f'Hit stop-loss at {pnl_pct:.1f}%'
+            exit_decision['reason'] = f'Hit trailing stop at ${current_price:.2f} (Max seen: ${max_price_seen:.2f})'
+            exit_decision['details']['exit_type'] = 'TRAILING_STOP'
+            return exit_decision
+
+        # Exit Condition 3: Initial Stop-loss (hard floor)
+        initial_stop_price = entry_price * (1 - self.config.stop_pct / 100)
+        if current_price <= initial_stop_price:
+            exit_decision['should_exit'] = True
+            exit_decision['reason'] = f'Hit initial stop-loss at {pnl_pct:.1f}%'
             exit_decision['details']['exit_type'] = 'STOP_LOSS'
             return exit_decision
 
-        # Exit Condition 3: Time stop
+        # Exit Condition 4: Time stop
         if isinstance(entry_date, str):
             entry_date = datetime.fromisoformat(entry_date)
 
@@ -186,7 +202,7 @@ class TradingStrategy:
             exit_decision['details']['exit_type'] = 'TIME_STOP'
             return exit_decision
 
-        # Exit Condition 4: Regime turned off
+        # Exit Condition 5: Regime turned off
         regime_on, regime_details = check_regime(
             underlying_data,
             sma_short=self.config.sma_short,
@@ -199,7 +215,7 @@ class TradingStrategy:
             exit_decision['details']['exit_type'] = 'REGIME_CHANGE'
             return exit_decision
 
-        # Exit Condition 5: Bounce exit
+        # Exit Condition 6: Bounce exit
         should_bounce_exit, bounce_details = check_bounce_exit(
             underlying_data,
             rsi_period=self.config.rsi_period,
@@ -218,8 +234,25 @@ class TradingStrategy:
     def _get_ml_probability(self, underlying_data: pd.DataFrame) -> Optional[float]:
         """Get ML probability for the current market state."""
         try:
+            # Fetch cross-asset data
+            from .data import DataFetcher
+            fetcher = DataFetcher()
+
+            cross_assets = {
+                'tnx': '^TNX',
+                'dxy': 'DX-Y.NYB',
+                'vix': '^VIX',
+                'vix3m': '^VIX3M'
+            }
+
+            cross_asset_data = {}
+            for key, ticker in cross_assets.items():
+                data = fetcher.get_daily_data(ticker, period="2y")
+                if data is not None:
+                    cross_asset_data[key] = data
+
             # Build features for current data
-            features_df = self.ml_model.build_features(underlying_data)
+            features_df = self.ml_model.build_features(underlying_data, cross_asset_data=cross_asset_data)
 
             if features_df.empty:
                 logger.warning("No features generated for ML prediction")
@@ -265,19 +298,23 @@ class TradingStrategy:
             logger.error(f"Error checking news veto: {e}")
             return veto
 
-    def _calculate_position(self, ticker: str, current_price: float) -> Dict[str, Any]:
+    def _calculate_position(self, ticker: str, current_price: float, ml_probability: float = 0.5) -> Dict[str, Any]:
         """
-        Calculate position details for a BUY signal.
+        Calculate position details for a BUY signal with dynamic sizing.
 
         Args:
             ticker: Ticker symbol
             current_price: Current price
+            ml_probability: ML confidence probability
 
         Returns:
             Dictionary with position details
         """
-        # Calculate position value
-        position_value = self.config.capital * self.config.position_fraction
+        # Dynamic sizing: Increase position fraction based on confidence (e.g., 0.5 to 1.0 multiplier)
+        confidence_multiplier = min(1.0, max(0.5, ml_probability / self.config.ml_probability_threshold))
+        adjusted_fraction = self.config.position_fraction * confidence_multiplier
+
+        position_value = self.config.capital * adjusted_fraction
 
         # Calculate number of shares (round down to whole shares)
         shares = int(position_value / current_price)
@@ -307,7 +344,8 @@ class TradingStrategy:
             'commission': commission,
             'total_cost': total_cost,
             'position_pct_of_capital': position_pct,
-            'entry_date': datetime.now().isoformat()
+            'entry_date': datetime.now().isoformat(),
+            'max_price_seen': current_price  # For trailing stop
         }
 
     def _count_trading_days(self, start_date: datetime, end_date: datetime) -> int:

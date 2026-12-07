@@ -37,8 +37,23 @@ class Config:
 
     @property
     def position_fraction(self) -> float:
-        """Fraction of capital to use per trade."""
-        return float(self._config['position_fraction'])
+        """Base fraction of capital to use per trade."""
+        return float(self._config.get('position_fraction', 0.5))
+
+    @property
+    def min_position_fraction(self) -> float:
+        """Minimum position fraction (at low confidence)."""
+        return float(self._config.get('min_position_fraction', 0.2))
+
+    @property
+    def max_position_fraction(self) -> float:
+        """Maximum position fraction (at high confidence)."""
+        return float(self._config.get('max_position_fraction', 0.8))
+
+    @property
+    def position_fraction_confidence_slope(self) -> float:
+        """How aggressively to scale position with confidence."""
+        return float(self._config.get('position_fraction_confidence_slope', 1.5))
 
     @property
     def max_open_positions(self) -> int:
@@ -68,7 +83,34 @@ class Config:
     @property
     def slippage_pct(self) -> float:
         """Expected slippage percentage."""
-        return float(self._config['slippage_pct'])
+        return float(self._config.get('slippage_pct', 0.1))
+
+    # Trailing stop settings
+    @property
+    def trailing_stop_atr_mult(self) -> float:
+        """ATR multiplier for trailing stop."""
+        return float(self._config.get('trailing_stop_atr_mult', 2.0))
+
+    @property
+    def trailing_stop_activation_pct(self) -> float:
+        """Activate trailing stop after this % gain."""
+        return float(self._config.get('trailing_stop_activation_pct', 2.0))
+
+    # Scaling settings
+    @property
+    def scale_in_enabled(self) -> bool:
+        """Enable scaling into positions."""
+        return bool(self._config.get('scale_in_enabled', True))
+
+    @property
+    def scale_in_max_parts(self) -> int:
+        """Maximum number of scale-in parts."""
+        return int(self._config.get('scale_in_max_parts', 3))
+
+    @property
+    def scale_in_pullback_pct(self) -> float:
+        """Additional pullback % for each scale-in."""
+        return float(self._config.get('scale_in_pullback_pct', 1.5))
 
     @property
     def no_entry_first_minutes(self) -> int:
@@ -126,6 +168,11 @@ class Config:
         return int(self._config['ml_train_min_history_days'])
 
     @property
+    def ml_use_cross_asset_features(self) -> bool:
+        """Enable cross-asset features for ML."""
+        return bool(self._config.get('ml_use_cross_asset_features', True))
+
+    @property
     def news_veto_confidence_threshold(self) -> float:
         """Confidence threshold for news veto."""
         return float(self._config['news_veto_confidence_threshold'])
@@ -154,3 +201,13 @@ class Config:
     def data_cache_days(self) -> int:
         """Days of cached data to keep."""
         return int(self._config['data_cache_days'])
+
+    @property
+    def fallback_data_source(self) -> str:
+        """Fallback data source ('stooq' or 'alphavantage')."""
+        return self._config.get('fallback_data_source', 'stooq')
+
+    @property
+    def alphavantage_api_key(self) -> str:
+        """Alpha Vantage API key for fallback data."""
+        return self._config.get('alphavantage_api_key', '')

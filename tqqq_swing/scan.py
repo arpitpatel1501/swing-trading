@@ -221,6 +221,21 @@ def analyze_ticker(ticker: str, config: Config, watchlist: Watchlist,
     underlying_data = data_fetcher.get_daily_data(underlying)
     ticker_data = data_fetcher.get_daily_data(ticker)
 
+    # NEW: Fetch cross-asset data for robustness and features
+    try:
+        cross_assets = {
+            'tnx': '^TNX',
+            'dx': 'DX-Y.NYB',
+            'vix3m': '^VIX3M'
+        }
+        cross_asset_data = {}
+        for key, ticker_symbol in cross_assets.items():
+            data = data_fetcher.get_daily_data(ticker_symbol, period="1y")
+            cross_asset_data[key] = data
+    except Exception as e:
+        logger.warning(f"Failed to fetch cross-asset data: {e}")
+        cross_asset_data = None
+
     if underlying_data is None or ticker_data is None:
         logger.error(f"Could not fetch data for {ticker} or {underlying}")
         # Return a signal with error status
@@ -235,7 +250,7 @@ def analyze_ticker(ticker: str, config: Config, watchlist: Watchlist,
     current_price, price_time = data_fetcher.get_latest_price(ticker)
 
     # Check data freshness (but don't skip - just warn)
-    is_fresh = data_fetcher.check_data_freshness(ticker, max_age_minutes=30)
+    is_fresh = data_fetcher.check_data_freshness(ticker, max_age_minutes=60) # Loosened slightly
     data_warning = None
     if not is_fresh:
         age_minutes = 63.4  # From the warning above

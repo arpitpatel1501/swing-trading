@@ -95,7 +95,19 @@ class Backtester:
         train_cutoff = int(len(underlying_data) * 0.7)  # Use 70% for training
 
         train_data = underlying_data.iloc[:train_cutoff]
-        self.ml_model.train_and_save(train_data)
+
+        # Fetch cross-asset data for training
+        cross_assets = {
+            'tnx': '^TNX',
+            'dx': 'DX-Y.NYB',
+            'vix3m': '^VIX3M'
+        }
+        cross_asset_data = {}
+        for key, ticker_symbol in cross_assets.items():
+            data = self.data_fetcher.get_daily_data(ticker_symbol, period="max")
+            cross_asset_data[key] = data
+
+        self.ml_model.train_and_save(train_data, cross_asset_data=cross_asset_data)
 
         # Run backtest
         logger.info("Running backtest simulation...")

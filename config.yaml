@@ -1,14 +1,26 @@
 # Trading capital and position sizing
 capital: 500  # CAD available to trade - update this as your capital changes
-position_fraction: 0.5  # Share of capital used per trade (0.5 = 50%)
+position_fraction: 0.5  # Base share of capital used per trade (0.5 = 50%)
+min_position_fraction: 0.2  # Minimum position fraction (at low confidence)
+max_position_fraction: 0.8  # Maximum position fraction (at high confidence)
+position_fraction_confidence_slope: 1.5  # How aggressively to scale with confidence
 
 # Risk management
 max_open_positions: 1  # Maximum number of concurrent positions
 target_pct: 6  # Take-profit target as % gain from entry
-stop_pct: 8  # Stop-loss as % loss from entry (positive number)
+stop_pct: 8  # Initial stop-loss as % loss from entry (positive number)
 max_hold_days: 5  # Maximum trading days to hold a position
 commission_per_trade: 5.00  # Commission charged per trade (CAD)
-slippage_pct: 0.1  # Expected slippage as % of price
+slippage_pct: 0.2  # Expected slippage as % of price (TQQQ.TO has lower liquidity)
+
+# Trailing stop settings
+trailing_stop_atr_mult: 2.0  # ATR multiplier for trailing stop
+trailing_stop_activation_pct: 2.0  # Activate trailing stop after this % gain
+
+# Scaling settings
+scale_in_enabled: true  # Enable scaling into positions
+scale_in_max_parts: 3  # Maximum number of scale-in parts
+scale_in_pullback_pct: 1.5  # Additional pullback % for each scale-in
 
 # Entry timing
 no_entry_first_minutes: 15  # Don't enter in the first N minutes of the session
@@ -27,6 +39,9 @@ ml_training_horizon_days: 2  # Predict if underlying is up over next N days
 ml_model_max_age_days: 30  # Warn if model is older than this
 ml_train_min_history_days: 730  # Minimum history required to train (2 years)
 
+# Cross-asset ML features
+ml_use_cross_asset_features: true  # Enable TNX, DXY, VIX term structure features
+
 # News/sentiment veto
 news_veto_confidence_threshold: 0.6  # Veto BUY if risk_off with confidence > this
 news_lookback_hours: 24  # How many hours of news to fetch
@@ -38,3 +53,7 @@ alert_ntfy_enabled: false  # Enable ntfy.sh alerts (requires NTFY_TOPIC secret)
 
 # Data caching
 data_cache_days: 90  # Keep this many days of cached daily data
+
+# Fallback data sources
+fallback_data_source: "stooq"  # "stooq" or "alphavantage" (requires API key)
+alphavantage_api_key: ""  # Optional Alpha Vantage API key for fallback

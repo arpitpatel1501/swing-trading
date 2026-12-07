@@ -37,9 +37,10 @@ class MLModel:
         self.model = None
         self.metadata = {}
 
-    def build_features(self, data: pd.DataFrame, vix_data: Optional[pd.DataFrame] = None) -> pd.DataFrame:
+    def build_features(self, data: pd.DataFrame, vix_data: Optional[pd.DataFrame] = None,
+                   cross_asset_data: Optional[Dict[str, pd.DataFrame]] = None) -> pd.DataFrame:
         """
-        Build features for ML model from price data.
+        Build features for ML model from price data, including cross-asset indicators.
 
         Features include:
         - Returns over 1/3/5 days
@@ -47,11 +48,13 @@ class MLModel:
         - Distance from 20/50-day SMA
         - RSI(14)
         - VIX level and change
+        - Cross-asset features: TNX (10Y yield), DXY (Dollar Index), VIX term structure
         - Day of week (encoded)
 
         Args:
             data: Daily OHLCV data for the underlying
             vix_data: Daily VIX data (optional)
+            cross_asset_data: Dict with 'tnx', 'dx', 'vix3m' DataFrames keyed by symbol
 
         Returns:
             DataFrame with features
@@ -85,7 +88,26 @@ class MLModel:
             features['vix'] = vix_aligned['close']
             features['vix_change_1d'] = vix_aligned['close'].pct_change()
 
-        # 6. Temporal features
+        # 6. Cross-asset features (if enabled)
+        if self.config.ml_use_cross_asset_features and cross_asset_data is not None:
+            # TNX: 10-Year Treasury Yield (proxy for interest rates)
+            if 'tnx' in cross_asset_data and cross_asset_data['tnx'] is not None:
+                tnx = cross_asset_data['tnx'].reindex(df.index)
+                features['tnx_level'] = tnx['close'] if 'close' in tnx.columns else tnx.iloc[:, 0]
+                features['tnx_change_1d'] = tnx['close'].pct_change(1) if 'close' in tnx.columns else tnx.pct_change(1)
+
+            # DXY: US Dollar Index (proxy for currency effects on TQQQ)
+            if 'dx' in cross_asset_data and cross_asset_data['dx'] is not None:
+                dx = cross_asset_data['dx'].reindex(df.index)
+                features['dx_level'] = dx['close'] if 'close' in dx.columns else dx.iloc[:, 0]
+
+            # VIX3M: 3-month VIX term structure
+            if 'vix3m' in cross_asset_data and cross_asset_data['vix3m'] is not None:
+                vix3m = cross_asset_data['vix3m'].reindex(df.index)
+                features['vix3m_level'] = vix3m['close'] if 'close' in vix3m.columns else vix3m.iloc[:, 0]
+                features['vix3m_change_1d'] = vix3m['close'].pct_change(1) if 'close' in vix3m.columns else vix3m.pct_change(1)
+
+        # 7. Temporal features
         features['day_of_week'] = df.index.dayofweek
         features['month'] = df.index.month
 
@@ -247,13 +269,15 @@ class MLModel:
         return metrics
 
     def train_and_save(self, underlying_data: pd.DataFrame,
-                       vix_data: Optional[pd.DataFrame] = None) -> bool:
+                       vix_data: Optional[pd.DataFrame] = None,
+                       cross_asset_data: Optional[Dict[str, pd.DataFrame]] = None) -> bool:
         """
         Train model and save to disk.
 
         Args:
             underlying_data: Daily data for the underlying (e.g., QQQ)
             vix_data: Daily VIX data
+            cross_asset_data: Dict with 'tnx', 'dx', 'vix3m' DataFrames keyed by symbol
 
         Returns:
             True if successful, False otherwise
@@ -261,7 +285,7 @@ class MLModel:
         try:
             # Build features and target
             logger.info("Building features...")
-            features = self.build_features(underlying_data, vix_data)
+            features = self.build_features(underlying_data, vix_data, cross_asset_data)
             target = self.create_target(underlying_data, self.config.ml_training_horizon_days)
 
             # Align features and target (both have NaN rows removed but need same indices)
