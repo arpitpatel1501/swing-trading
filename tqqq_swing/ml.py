@@ -83,36 +83,65 @@ class MLModel:
 
         # 5. VIX features (if available)
         if vix_data is not None and len(vix_data) > 0:
-            # Align VIX dates with our data
-            vix_aligned = vix_data.reindex(df.index)
+            # Align VIX dates with our data, handling timezone differences
+            # Convert VIX index to match data's timezone if needed
+            if vix_data.index.tz is not None and data.index.tz is not None:
+                # Both have tz - convert to UTC then align
+                vix_aligned = vix_data.tz_convert(None).reindex(df.index.tz_convert(None))
+            elif vix_data.index.tz is not None:
+                # VIX has tz, data doesn't - strip VIX tz
+                vix_aligned = vix_data.tz_convert(None).reindex(df.index)
+            elif data.index.tz is not None:
+                # Data has tz, VIX doesn't - strip data tz
+                vix_aligned = vix_data.reindex(df.index.tz_convert(None))
+            else:
+                # Neither has tz
+                vix_aligned = vix_data.reindex(df.index)
+
+            # Forward-fill missing values to avoid all rows being dropped
+            if len(vix_aligned) > 0:
+                vix_aligned = vix_aligned.ffill()
+
+            # Compute VIX features with fill_method=None to avoid FutureWarning
             features['vix'] = vix_aligned['close']
-            features['vix_change_1d'] = vix_aligned['close'].pct_change()
+            features['vix_change_1d'] = vix_aligned['close'].pct_change(fill_method=None)
 
         # 6. Cross-asset features (if enabled)
         if self.config.ml_use_cross_asset_features and cross_asset_data is not None:
+            # Align each cross-asset column to the base data's index,
+            # forward-filling missing values (cross assets may start later)
+            def align_series(series: pd.Series) -> pd.Series:
+                if not isinstance(series, pd.Series):
+                    series = series.iloc[:, 0]
+                # Reindex, forward-fill, and fill initial NaNs with 0 to maintain history
+                return series.reindex(df.index).ffill().fillna(0)
+
             # TNX: 10-Year Treasury Yield (proxy for interest rates)
             if 'tnx' in cross_asset_data and cross_asset_data['tnx'] is not None:
-                tnx = cross_asset_data['tnx'].reindex(df.index)
-                features['tnx_level'] = tnx['close'] if 'close' in tnx.columns else tnx.iloc[:, 0]
-                features['tnx_change_1d'] = tnx['close'].pct_change(1) if 'close' in tnx.columns else tnx.pct_change(1)
+                tnx = cross_asset_data['tnx']
+                features['tnx_level'] = align_series(tnx['close'] if 'close' in tnx.columns else tnx.iloc[:, 0])
+                features['tnx_change_1d'] = align_series(tnx['close'].pct_change(1) if 'close' in tnx.columns else tnx.pct_change(1))
 
-            # DXY: US Dollar Index (proxy for currency effects on TQQQ)
+            # DXY: US Dollar Index (proxy for currency effects)
             if 'dx' in cross_asset_data and cross_asset_data['dx'] is not None:
-                dx = cross_asset_data['dx'].reindex(df.index)
-                features['dx_level'] = dx['close'] if 'close' in dx.columns else dx.iloc[:, 0]
+                dx = cross_asset_data['dx']
+                features['dx_level'] = align_series(dx['close'] if 'close' in dx.columns else dx.iloc[:, 0])
 
             # VIX3M: 3-month VIX term structure
             if 'vix3m' in cross_asset_data and cross_asset_data['vix3m'] is not None:
-                vix3m = cross_asset_data['vix3m'].reindex(df.index)
-                features['vix3m_level'] = vix3m['close'] if 'close' in vix3m.columns else vix3m.iloc[:, 0]
-                features['vix3m_change_1d'] = vix3m['close'].pct_change(1) if 'close' in vix3m.columns else vix3m.pct_change(1)
+                vix3m = cross_asset_data['vix3m']
+                features['vix3m_level'] = align_series(vix3m['close'] if 'close' in vix3m.columns else vix3m.iloc[:, 0])
+                features['vix3m_change_1d'] = align_series(vix3m['close'].pct_change(1) if 'close' in vix3m.columns else vix3m.pct_change(1))
 
         # 7. Temporal features
         features['day_of_week'] = df.index.dayofweek
         features['month'] = df.index.month
 
-        # Drop rows with NaN values
-        features = features.dropna()
+        # Drop only initial rows needed for indicators (first 50)
+        features = features.iloc[50:]
+
+        # Ensure no NaN rows remain in the training set
+        features = features.fillna(0)
 
         return features
 

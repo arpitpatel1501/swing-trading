@@ -38,6 +38,21 @@ def main():
 
     success_count = 0
 
+    # Pre-fetch cross-asset data once for all models
+    cross_assets = {
+        'tnx': '^TNX',
+        'dx': 'DX-Y.NYB',
+        'vix3m': '^VIX3M'
+    }
+    cross_asset_data = {}
+    for key, ticker_symbol in cross_assets.items():
+        data = data_fetcher.get_daily_data(ticker_symbol, period="max")
+        if data is not None:
+            cross_asset_data[key] = data
+            logger.info(f"Loaded cross-asset data for {key}: {len(data)} rows")
+        else:
+            logger.warning(f"Could not fetch cross-asset data for {key} ({ticker_symbol})")
+
     for underlying in underlyings:
         try:
             logger.info(f"Fetching data for {underlying}...")
@@ -56,7 +71,7 @@ def main():
             # Train model
             logger.info(f"Training model for {underlying}...")
             ml_model = MLModel(config)
-            success = ml_model.train_and_save(underlying_data, vix_data)
+            success = ml_model.train_and_save(underlying_data, vix_data, cross_asset_data)
 
             if success:
                 success_count += 1
