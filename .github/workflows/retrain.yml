@@ -3,7 +3,7 @@ name: Retrain ML Model - Weekly & Manual
 
 # Retrain the ML model weekly and manually
 # Triggers:
-#   - Weekly on Sunday at 2:00 AM UTC (adjust as needed)
+#   - Weekly on Sunday at 2:00 AM UTC (8:00 PM Sat MT = 9:00 PM Sat ET)
 #   - Manual trigger for immediate retraining
 
 on:
@@ -18,6 +18,8 @@ jobs:
   retrain:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      TZ: America/Edmonton  # Calgary timezone for consistent time handling
 
     steps:
       - name: Checkout code
