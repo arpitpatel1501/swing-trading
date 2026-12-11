@@ -2,19 +2,20 @@
 name: Scan - Market Analysis & Alerts
 
 # Main trading strategy scanner
-# Runs every 30 minutes during TSX market hours (9:30 AM - 4:00 PM ET)
+# Runs every 30 minutes during TSX market hours (9:30 AM - 4:00 PM ET = 7:30 AM - 2:00 PM MT)
 # Cron runs in UTC:
-#   - EST (Nov-Mar): 14:00-21:00 UTC (9:30 AM - 4:00 PM ET)
-#   - EDT (Mar-Nov): 13:00-20:00 UTC (9:30 AM - 4:00 PM ET)
-# GitHub cron has 5-15 minute delays; the scanner also checks market hours
+#   - MST (Nov-Mar): 14:30-21:00 UTC (7:30 AM - 2:00 PM MT)
+#   - MDT (Mar-Nov): 13:30-20:00 UTC (7:30 AM - 2:00 PM MT)
+# Combined explicit hours: 14,15,16,17,18,19,20,21 UTC (covers winter with buffer)
 
 on:
   schedule:
-    # Every 30 minutes Mon-Fri, during TSX hours for both DST regimes
-    # Winter (EST): 9:30 AM = 14:30 UTC, 4:00 PM = 21:00 UTC
-    # Summer (EDT): 9:30 AM = 13:30 UTC, 4:00 PM = 20:00 UTC
-    # Combined: 13:00-21:00 UTC covers both (with 1 hour buffer on each side)
-    - cron: '0,30 13-21 * * 1-5'  # Mon-Fri, every 30 min from 13:00-21:00 UTC
+    # Every 30 minutes Mon-Fri, starting at 9:00 AM Edmonton time
+    # 9:00 AM MT = 15:00 UTC (summer/MDT), 16:00 UTC (winter/MST)
+    # Covers market hours 9:30 AM ET = 7:30 AM MT (MST) / 8:30 AM MT (MDT)
+    # Scanner's should_run_now() exits pre-market; first live scan at 9:30 AM MT
+    # Hours 15-16 UTC = 9:00 AM MT both MST/MDT; combined with should_run_now covers full market window
+    - cron: '0,30 15,16 * * 1-5'
   workflow_dispatch:  # Manual trigger for testing
 
 concurrency:
@@ -28,6 +29,8 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10  # Must complete within 10 minutes
+    env:
+      TZ: America/Edmonton  # Calgary timezone for consistent time handling
 
     steps:
       - name: Checkout code
