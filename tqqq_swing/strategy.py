@@ -29,6 +29,11 @@ class TradingStrategy:
         self.config = config
         self.ml_model = ml_model
         self.news_service = news_service
+        self._cross_asset_data = None
+
+    def set_cross_asset_data(self, cross_asset_data: Dict[str, pd.DataFrame]):
+        """Set pre-fetched cross-asset data for consistent feature building."""
+        self._cross_asset_data = cross_asset_data
 
     def analyze_ticker(self, ticker: str, underlying_data: pd.DataFrame,
                       ticker_data: pd.DataFrame,
@@ -234,22 +239,26 @@ class TradingStrategy:
     def _get_ml_probability(self, underlying_data: pd.DataFrame) -> Optional[float]:
         """Get ML probability for the current market state."""
         try:
-            # Fetch cross-asset data
-            from .data import DataFetcher
-            fetcher = DataFetcher()
+            # Use pre-fetched cross-asset data if available (for backtesting consistency)
+            if self._cross_asset_data is not None:
+                cross_asset_data = self._cross_asset_data
+            else:
+                # Fetch cross-asset data (live trading)
+                from .data import DataFetcher
+                fetcher = DataFetcher()
 
-            cross_assets = {
-                'tnx': '^TNX',
-                'dxy': 'DX-Y.NYB',
-                'vix': '^VIX',
-                'vix3m': '^VIX3M'
-            }
+                cross_assets = {
+                    'tnx': '^TNX',
+                    'dxy': 'DX-Y.NYB',
+                    'vix': '^VIX',
+                    'vix3m': '^VIX3M'
+                }
 
-            cross_asset_data = {}
-            for key, ticker in cross_assets.items():
-                data = fetcher.get_daily_data(ticker, period="2y")
-                if data is not None:
-                    cross_asset_data[key] = data
+                cross_asset_data = {}
+                for key, ticker in cross_assets.items():
+                    data = fetcher.get_daily_data(ticker, period="2y")
+                    if data is not None:
+                        cross_asset_data[key] = data
 
             # Build features for current data
             features_df = self.ml_model.build_features(underlying_data, cross_asset_data=cross_asset_data)

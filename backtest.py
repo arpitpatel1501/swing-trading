@@ -109,6 +109,9 @@ class Backtester:
 
         self.ml_model.train_and_save(train_data, cross_asset_data=cross_asset_data)
 
+        # Pass the pre-fetched cross-asset data to the strategy for consistent feature building
+        self.strategy.set_cross_asset_data(cross_asset_data)
+
         # Run backtest
         logger.info("Running backtest simulation...")
         trades = self._simulate_trading(underlying_data, ticker_data, ticker)
