@@ -11,12 +11,8 @@ name: Scan - Market Analysis & Alerts
 on:
   schedule:
     # Every 30 minutes Mon-Fri, starting at 9:00 AM Edmonton time
-    # 9:00 AM MT = 15:00 UTC (summer/MDT), 16:00 UTC (winter/MST)
-    # Covers market hours 9:30 AM ET = 7:30 AM MT (MST) / 8:30 AM MT (MDT)
-    # Scanner's should_run_now() exits pre-market; first live scan at 9:30 AM MT
-    # Hours 15-16 UTC = 9:00 AM MT both MST/MDT; combined with should_run_now covers full market window
-    - cron: '0,30 9-14 * * 1-5'
-      timezone: America/Edmonton  # Calgary timezone for consistent time handling
+    - cron: '0,30 9-16 * * 1-5'
+      timezone: America/Edmonton
   workflow_dispatch:  # Manual trigger for testing
 
 concurrency:
