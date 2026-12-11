@@ -11,8 +11,7 @@ name: Scan - Market Analysis & Alerts
 on:
   schedule:
     # Every 30 minutes Mon-Fri, starting at 9:00 AM Edmonton time
-    - cron: '0,30 9-16 * * 1-5'
-      timezone: America/Edmonton
+    - cron: '0,30 16-22 * * 1-5'
   workflow_dispatch:  # Manual trigger for testing
 
 concurrency:
