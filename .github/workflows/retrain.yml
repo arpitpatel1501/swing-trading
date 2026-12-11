@@ -8,7 +8,9 @@ name: Retrain ML Model - Weekly & Manual
 
 on:
   schedule:
-    - cron: '0 2 * * 0'  # Sunday at 2:00 AM UTC
+    # Sunday at 2:00 AM Edmonton time
+    - cron: '0 2 * * 0'
+      timezone: America/Edmonton
   workflow_dispatch:  # Manual trigger
 
 permissions:
