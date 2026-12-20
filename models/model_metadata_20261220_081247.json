@@ -1,0 +1,38 @@
+{
+  "training_date": "2026-12-20T08:12:47.571082",
+  "data_start_date": "1999-03-10T00:00:00-05:00",
+  "data_end_date": "2026-12-18T00:00:00-05:00",
+  "feature_count": 16,
+  "training_samples": 6687,
+  "horizon_days": 2,
+  "out_of_sample_metrics": {
+    "accuracy": 0.5440538519072551,
+    "precision": 0.5705020920502092,
+    "win_rate": 0.5705020920502092,
+    "brier_score": 0.2573099503844785,
+    "confusion_matrix": {
+      "true_negatives": 910,
+      "false_positives": 2053,
+      "false_negatives": 995,
+      "true_positives": 2727
+    }
+  },
+  "features_used": [
+    "return_1d",
+    "return_3d",
+    "return_5d",
+    "volatility_20d",
+    "distance_20sma",
+    "distance_50sma",
+    "rsi_14",
+    "vix",
+    "vix_change_1d",
+    "tnx_level",
+    "tnx_change_1d",
+    "dx_level",
+    "vix3m_level",
+    "vix3m_change_1d",
+    "day_of_week",
+    "month"
+  ]
+}
